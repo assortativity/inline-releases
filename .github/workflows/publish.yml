@@ -1,0 +1,39 @@
+# Publishes a release from a draft called "staging-<tag>".
+# Upload the DMGs to that draft, then run this workflow with the tag.
+# The public release is created by github-actions, and the draft is deleted.
+name: Publish release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version tag, e.g. v0.4.1"
+        required: true
+      title:
+        description: "Release title, e.g. Inline 0.4.1"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      TITLE: ${{ inputs.title }}
+    steps:
+      - name: Download the staged files
+        run: |
+          mkdir out && cd out
+          gh release download "staging-$TAG"
+          gh release view "staging-$TAG" --json body -q .body > ../notes.md
+          ls -l
+          sha256sum *
+      - name: Publish
+        run: |
+          gh release create "$TAG" out/* --title "$TITLE" --notes-file notes.md --target main --latest
+      - name: Remove the draft
+        run: gh release delete "staging-$TAG" --yes
